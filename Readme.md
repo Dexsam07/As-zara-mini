@@ -248,3 +248,9 @@ This project contains code from various open‑source projects and AI tools, inc
 </p>
 
 <div align="center"><b>© 2026 DEX SHYAM TECH</b> · Developed by <b>Dex Shyam Chaudhari</b></div>
+
+## Security notes (P0)
+
+- `.addplugin` aur `.update` sirf bot owner chala sakta hai (owner gate).
+- `.update` arbitrary ZIP URL nahi leta — sirf official `Dexsam07/As-zara-mini` repo se update hota hai.
+- `.pair` ka code sirf private chat (DM) me milta hai, group me nahi, aur per-user 60 second cooldown hai.

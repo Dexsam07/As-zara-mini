@@ -1,5 +1,10 @@
 const axios = require('axios');
 
+// P0 misuse rok: per-sender cooldown, taaki koi dusron ke number par
+// baar-baar pairing code request karke spam/rate-limit na kar sake.
+const pairCooldown = new Map();
+const PAIR_COOLDOWN_MS = 60 * 1000;
+
 module.exports = {
   command: 'pair',
   aliases: ['paircode', 'session', 'getsession', 'sessionid'],
@@ -9,6 +14,20 @@ module.exports = {
   
   async handler(sock, message, args, context = {}) {
     const { chatId } = context;
+    // Pairing code private hai — group/channel me kabhi nahi, sirf DM me.
+    if (!chatId || chatId.endsWith('@g.us') || chatId.endsWith('@newsletter') || chatId.endsWith('@broadcast')) {
+      return await sock.sendMessage(chatId, {
+        text: '🔒 *Pairing code sirf private chat (DM) me milega.* Bot ko DM me `.pair <number>` bhejo, group me code leak ho sakta hai.'
+      }, { quoted: message });
+    }
+    const senderKey = String(context.senderId || message.key.participant || chatId);
+    const lastPairAt = pairCooldown.get(senderKey) || 0;
+    if (Date.now() - lastPairAt < PAIR_COOLDOWN_MS) {
+      const waitSec = Math.ceil((PAIR_COOLDOWN_MS - (Date.now() - lastPairAt)) / 1000);
+      return await sock.sendMessage(chatId, {
+        text: `⏳ Thoda ruko — agla pairing code ${waitSec} second baad maang sakte ho.`
+      }, { quoted: message });
+    }
 
     const forwardInfo = {
       forwardingScore: 1,
@@ -37,6 +56,7 @@ module.exports = {
       }, { quoted: message });
     }
 
+    pairCooldown.set(senderKey, Date.now());
     await sock.sendMessage(chatId, {
       text: "⚡ *Requesting code from server...*",
       contextInfo: forwardInfo

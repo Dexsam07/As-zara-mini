@@ -12,6 +12,17 @@ const config = require('../../config');
 
 const MAX_REDIRECTS = 5;
 const UPDATE_TIMEOUT_MS = 60 * 1000;
+// P0: arbitrary ZIP URL band. Sirf official repo archive allowed hai;
+// GitHub usey codeload.github.com par redirect karta hai, woh bhi sirf isi repo ke liye.
+const OFFICIAL_UPDATE_URL = 'https://github.com/Dexsam07/As-zara-mini/archive/refs/heads/main.zip';
+function isOfficialUpdateUrl(value) {
+  try {
+    const u = new URL(String(value || ''));
+    return u.protocol === 'https:' &&
+      (u.hostname === 'github.com' || u.hostname === 'codeload.github.com') &&
+      u.pathname.startsWith('/Dexsam07/As-zara-mini/');
+  } catch { return false; }
+}
 
 function run(cmd) {
   return new Promise((resolve, reject) => {
@@ -54,7 +65,8 @@ function downloadFile(url, dest, visited = new Set()) {
   return new Promise((resolve, reject) => {
     if (visited.has(url) || visited.size > MAX_REDIRECTS) return reject(new Error('Too many redirects'));
     visited.add(url);
-    const client = url.startsWith('https://') ? https : http;
+    if (!isOfficialUpdateUrl(url)) return reject(new Error('Update source blocked: sirf official As-zara-mini repo allowed hai'));
+    const client = https;
     const req = client.get(url, { headers: { 'User-Agent': 'AS-ZARA-MINI-Updater/2.0', Accept: '*/*' } }, res => {
       if ([301, 302, 303, 307, 308].includes(res.statusCode)) {
         const location = res.headers.location;
@@ -171,18 +183,21 @@ module.exports = {
   aliases: ['upgrade'],
   category: 'owner',
   description: 'Safely hot-update commands or controlled-restart core files',
-  usage: '.update <zip_url> | .update dry-run <zip_url> | .update full <zip_url>',
+  usage: '.update | .update dry-run | .update full (official source only)',
   ownerOnly: true,
 
   async execute(sock, msg, args, extra) {
     const chatId = msg.key.remoteJid;
+    if (!extra.isOwner && !msg.key?.fromMe) return extra.reply('🔒 .update sirf bot owner chala sakta hai.');
     const fullMode = String(args[0] || '').toLowerCase() === 'full';
     const dryRun = String(args[0] || '').toLowerCase() === 'dry-run' || String(args[0] || '').toLowerCase() === 'test';
     const urlIndex = fullMode || dryRun ? 1 : 0;
     const configuredZipUrl = String(config.updateZipUrl || process.env.UPDATE_ZIP_URL || '').trim();
-    const defaultZipUrl = 'https://github.com/Dexsam07/As-zara-mini/archive/refs/heads/main.zip';
-    const zipUrl = (args[urlIndex] || (configuredZipUrl.includes('Dex-mini-bot') ? defaultZipUrl : configuredZipUrl) || defaultZipUrl).trim();
-    if (!zipUrl) return extra.reply('❌ Update URL missing. Use `.update <zip_url>` or `.update full <zip_url>`');
+    const requestedZipUrl = String(args[urlIndex] || '').trim();
+    if (requestedZipUrl && !isOfficialUpdateUrl(requestedZipUrl)) {
+      return extra.reply('❌ Arbitrary ZIP URL band hai. .update sirf official As-zara-mini repo se update karta hai — bina URL ke chalao: `.update`');
+    }
+    const zipUrl = requestedZipUrl || (isOfficialUpdateUrl(configuredZipUrl) ? configuredZipUrl : OFFICIAL_UPDATE_URL);
 
     try {
       await extra.reply('🔄 Safe update started. Bot online rahega; maximum time: 60 seconds.');

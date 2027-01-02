@@ -8,6 +8,7 @@ module.exports = {
   category: 'owner',
   description: 'Install a plugin from a GitHub Gist URL (owner only)',
   usage: '.addplugin <Gist URL>',
+  ownerOnly: true,
 
   /**
    * @param {object} sock - Baileys sock
@@ -17,6 +18,10 @@ module.exports = {
    */
   async handler(sock, message, args, context = {}) {
     const chatId = context.chatId || message.key.remoteJid;
+    // P0: remote plugin install = remote code execution, sirf owner.
+    if (!context.isOwner && !message.key?.fromMe) {
+      return await sock.sendMessage(chatId, { text: '🔒 .addplugin sirf bot owner chala sakta hai.' }, { quoted: message });
+    }
 
     const text = args?.[0];
     if (!text) {
@@ -42,9 +47,11 @@ module.exports = {
       }
 
       const pluginDir = path.join(__dirname, '..', 'plugins');
+      await fs.promises.mkdir(pluginDir, { recursive: true });
 
       for (const file of Object.values(gistData.files)) {
-        const pluginName = file.filename;
+        const pluginName = path.basename(String(file.filename || ''));
+        if (!pluginName.endsWith('.js')) continue;
         const pluginPath = path.join(pluginDir, pluginName);
 
         await fs.promises.writeFile(pluginPath, file.content);
